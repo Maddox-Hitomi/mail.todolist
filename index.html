@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>連絡・やること管理リスト</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans JP"', 'sans-serif'],
+          },
+          colors: {
+            cream: '#FFF9FA',
+            warmgray: '#FDF2F4',
+            rabbitpink: '#FF6B8B',
+            rabbitsoft: '#FFE4EA',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* スムーズなスクロールとスクロールバー非表示（タブ用） */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.22s ease-out forwards;
+    }
+    @keyframes gentleFloat {
+      0%, 100% { transform: translateY(0px) rotate(var(--rot, 0deg)); }
+      50% { transform: translateY(-6px) rotate(var(--rot, 0deg)); }
+    }
+    .rabbit-float {
+      animation: gentleFloat 4.5s ease-in-out infinite;
+    }
+    /* 白背景を自然に透過させるブレンド＆スプライト切り出し用 */
+    .rabbit-sprite {
+      background-repeat: no-repeat;
+      mix-blend-mode: multiply;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    /* 5つのシーン切り出し位置（2x2 + 中央レイアウト対応） */
+    .scene-phone {
+      background-size: 235% 235%;
+      background-position: 6% 4%;
+    }
+    .scene-mail {
+      background-size: 235% 235%;
+      background-position: 94% 4%;
+    }
+    .scene-pc {
+      background-size: 245% 245%;
+      background-position: 50% 48%;
+    }
+    .scene-doc {
+      background-size: 235% 235%;
+      background-position: 6% 96%;
+    }
+    .scene-meal {
+      background-size: 235% 235%;
+      background-position: 94% 96%;
+    }
+  </style>
+</head>
+<body class="bg-cream text-stone-800 min-h-screen flex flex-col selection:bg-rose-200 selection:text-stone-900 relative overflow-x-hidden">
+
+  <!-- 背景にちりばめられた親子うさぎデコレーション（操作の邪魔にならないpointer-events-none） -->
+  <div id="rabbit-bg-layer" aria-hidden="true" class="fixed inset-0 pointer-events-none z-0 overflow-hidden transition-opacity duration-300" style="opacity: 0.22;">
+    <!-- 左上：電話する親子うさぎ -->
+    <div class="rabbit-sprite scene-phone rabbit-float fixed top-24 left-2 sm:left-8 w-28 h-28 sm:w-40 sm:h-40" style="--rot: -6deg; animation-delay: 0s;"></div>
+    <!-- 右上：メールする親子うさぎ -->
+    <div class="rabbit-sprite scene-mail rabbit-float fixed top-28 right-2 sm:right-10 w-28 h-28 sm:w-40 sm:h-40" style="--rot: 6deg; animation-delay: 1.1s;"></div>
+    <!-- 中央左：パソコンする親子うさぎ -->
+    <div class="rabbit-sprite scene-pc rabbit-float fixed top-1/2 -translate-y-1/2 left-1 sm:left-6 w-28 h-28 sm:w-40 sm:h-40" style="--rot: 4deg; animation-delay: 2.2s;"></div>
+    <!-- 左下：書類・お絵かきする親子うさぎ -->
+    <div class="rabbit-sprite scene-doc rabbit-float fixed bottom-12 left-3 sm:left-12 w-32 h-32 sm:w-44 sm:h-44" style="--rot: -4deg; animation-delay: 0.7s;"></div>
+    <!-- 右下：ごはんを食べる親子うさぎ -->
+    <div class="rabbit-sprite scene-meal rabbit-float fixed bottom-10 right-3 sm:right-12 w-32 h-32 sm:w-44 sm:h-44" style="--rot: 5deg; animation-delay: 1.8s;"></div>
+  </div>
+
+  <!-- トッププライバシー＆共有安心バナー -->
+  <div class="relative z-10 bg-rose-50/95 border-b border-rose-200/80 px-4 py-2 text-xs sm:text-sm text-rose-950">
+    <div class="max-w-3xl mx-auto flex items-start sm:items-center gap-2">
+      <i data-lucide="shield-check" class="w-4 h-4 sm:w-5 sm:h-5 text-rose-500 shrink-0 mt-0.5 sm:mt-0"></i>
+      <p class="leading-relaxed">
+        <span class="font-bold">端末内保存（同期なし）：</span>このリストはあなたのスマホ・PCのブラウザにのみ保存されます。URLを家族に共有しても、それぞれの端末で自分専用のリストとして使えます。
+      </p>
+    </div>
+  </div>
+
+  <!-- ヘッダー -->
+  <header class="bg-white/90 backdrop-blur-md sticky top-0 z-20 border-b border-rose-200/70 shadow-xs">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <!-- ヘッダーワンポイント：親子うさぎイラスト -->
+        <div class="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200/80 flex items-center justify-center shadow-2xs overflow-hidden shrink-0">
+          <span class="rabbit-sprite scene-phone w-11 h-11"></span>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-stone-800 leading-tight">連絡・やることリスト</h1>
+            <span class="rabbit-sprite scene-mail w-7 h-7 hidden sm:inline-block" title="メール・連絡"></span>
+          </div>
+          <p id="today-date-label" class="text-xs text-rose-600/90 font-medium"></p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="openAddModal()" class="bg-rose-500 hover:bg-rose-600 active:scale-95 text-white font-bold text-sm px-3.5 py-2.5 rounded-xl shadow-xs flex items-center gap-1.5 transition cursor-pointer">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>追加する</span>
+        </button>
+        <button onclick="openSettingsModal()" aria-label="設定とバックアップ" class="p-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/60 transition cursor-pointer" title="イラスト設定・バックアップ">
+          <i data-lucide="settings" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- 時期ナビゲーション（今日・今すぐ + 1月〜12月） -->
+    <div class="max-w-3xl mx-auto px-4 pb-3">
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1" id="period-tabs">
+        <!-- JSで動的に生成 -->
+      </div>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <main class="relative z-10 flex-1 max-w-3xl w-full mx-auto px-4 py-5 space-y-5">
+
+    <!-- カテゴリフィルター（5つのタブ） -->
+    <section aria-label="カテゴリ絞り込み">
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2" id="category-tabs">
+        <!-- JSで動的に生成 -->
+      </div>
+    </section>
+
+    <!-- 現在のビュー説明＆ステータスバー -->
+    <div class="flex flex-wrap items-center justify-between gap-2 bg-white/95 backdrop-blur-xs px-4 py-3 rounded-2xl border border-rose-200/70 shadow-2xs">
+      <div class="flex items-center gap-2.5">
+        <span id="view-rabbit-badge" class="rabbit-sprite scene-mail w-9 h-9"></span>
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="view-title" class="font-bold text-base sm:text-lg text-stone-800">今日・今すぐ（対応中）</span>
+            <span id="active-count-badge" class="bg-rose-100 text-rose-800 text-xs font-bold px-2.5 py-0.5 rounded-full">0件</span>
+          </div>
+          <p id="view-subtitle" class="text-xs text-stone-500 mt-0.5">
+            未完了の項目は翌日へ自動的に繰り越されます
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- タスクリスト本体 -->
+    <section id="task-list-container" class="space-y-3">
+      <!-- JSで動的に生成 -->
+    </section>
+
+    <!-- 完了済みセクション（折りたたみ式） -->
+    <section class="pt-4 border-t border-rose-200/70">
+      <button onclick="toggleCompletedSection()" class="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-white/80 hover:bg-white border border-rose-100 text-stone-600 font-medium text-sm transition cursor-pointer">
+        <div class="flex items-center gap-2">
+          <span class="rabbit-sprite scene-meal w-7 h-7"></span>
+          <span>完了済みの履歴</span>
+          <span id="completed-count-badge" class="bg-rose-100 text-rose-700 text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+        </div>
+        <i id="completed-chevron" data-lucide="chevron-down" class="w-4 h-4 transition-transform duration-200"></i>
+      </button>
+
+      <div id="completed-list-wrapper" class="hidden mt-3 space-y-2.5">
+        <div class="flex justify-end">
+          <button onclick="requestClearAllCompleted()" class="text-xs text-rose-600 hover:text-rose-700 hover:underline px-2 py-1 cursor-pointer">
+            完了済みをすべて削除
+          </button>
+        </div>
+        <div id="completed-list-container" class="space-y-2">
+          <!-- JSで動的に生成 -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- フッター -->
+  <footer class="relative z-10 py-6 text-center text-xs text-stone-400 flex items-center justify-center gap-2">
+    <span class="rabbit-sprite scene-doc w-6 h-6 opacity-75"></span>
+    <span>連絡・やること管理リスト — ブラウザ内自動保存</span>
+    <span class="rabbit-sprite scene-meal w-6 h-6 opacity-75"></span>
+  </footer>
+
+  <!-- ==================== モーダル：タスク追加・編集 ==================== -->
+  <div id="task-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/40 backdrop-blur-xs p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-xl border border-rose-100 overflow-hidden animate-fade-in">
+      <div class="px-5 py-4 border-b border-rose-100 flex items-center justify-between bg-rose-50/70">
+        <div class="flex items-center gap-2">
+          <span class="rabbit-sprite scene-doc w-8 h-8"></span>
+          <h2 id="modal-title" class="font-bold text-lg text-stone-800">新しい予定・連絡を追加</h2>
+        </div>
+        <button onclick="closeTaskModal()" class="p-2 rounded-full hover:bg-rose-100/70 text-stone-500 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="task-form" onsubmit="handleSaveTask(event)" class="p-5 space-y-4">
+        <input type="hidden" id="task-id">
+
+        <!-- 相手・内容 -->
+        <div>
+          <label for="task-title" class="block text-sm font-bold text-stone-700 mb-1.5">
+            相手のお名前・やること <span class="text-rose-500">*</span>
+          </label>
+          <input type="text" id="task-title" required placeholder="例：田中さんに返信、市役所へ電話、書類提出"
+            class="w-full px-4 py-3 rounded-xl border border-stone-300 focus:border-rose-400 focus:ring-2 focus:ring-rose-200 outline-hidden text-base transition">
+        </div>
+
+        <!-- カテゴリ選択 -->
+        <div>
+          <label class="block text-sm font-bold text-stone-700 mb-1.5">種類（カテゴリ）</label>
+          <div class="grid grid-cols-2 gap-2" id="modal-category-options">
+            <!-- JSでラジオボタン風カード生成 -->
+          </div>
+        </div>
+
+        <!-- 時期選択（今日・今すぐ OR 1月〜12月） -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="task-timing" class="block text-sm font-bold text-stone-700 mb-1.5">いつ連絡・対応する？</label>
+            <select id="task-timing" onchange="handleTimingChange()"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 bg-white focus:border-rose-400 focus:ring-2 focus:ring-rose-200 outline-hidden text-sm font-medium">
+              <option value="today">今日・今すぐ（未完了は自動繰越）</option>
+              <option value="1">1月に連絡・対応</option>
+              <option value="2">2月に連絡・対応</option>
+              <option value="3">3月に連絡・対応</option>
+              <option value="4">4月に連絡・対応</option>
+              <option value="5">5月に連絡・対応</option>
+              <option value="6">6月に連絡・対応</option>
+              <option value="7">7月に連絡・対応</option>
+              <option value="8">8月に連絡・対応</option>
+              <option value="9">9月に連絡・対応</option>
+              <option value="10">10月に連絡・対応</option>
+              <option value="11">11月に連絡・対応</option>
+              <option value="12">12月に連絡・対応</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="task-due-date" class="block text-sm font-bold text-stone-700 mb-1.5">具体的な日付（任意）</label>
+            <input type="date" id="task-due-date"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 bg-white focus:border-rose-400 focus:ring-2 focus:ring-rose-200 outline-hidden text-sm">
+          </div>
+        </div>
+
+        <!-- メモ -->
+        <div>
+          <label for="task-memo" class="block text-sm font-bold text-stone-700 mb-1.5">用件メモ（任意）</label>
+          <textarea id="task-memo" rows="2" placeholder="例：来週の日程候補を送る、電話番号 090-xxxx..."
+            class="w-full px-4 py-2.5 rounded-xl border border-stone-300 focus:border-rose-400 focus:ring-2 focus:ring-rose-200 outline-hidden text-sm resize-none"></textarea>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeTaskModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-stone-600 hover:bg-stone-100 cursor-pointer">
+            キャンセル
+          </button>
+          <button type="submit" class="px-6 py-2.5 rounded-xl text-sm font-bold bg-rose-500 hover:bg-rose-600 text-white shadow-xs transition cursor-pointer">
+            保存する
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== モーダル：設定・イラストカスタマイズ・バックアップ ==================== -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/40 backdrop-blur-xs p-4 overflow-y-auto">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-xl border border-rose-100 overflow-hidden animate-fade-in my-auto">
+      <div class="px-5 py-4 border-b border-rose-100 flex items-center justify-between bg-rose-50/70">
+        <h2 class="font-bold text-lg text-stone-800 flex items-center gap-2">
+          <span class="rabbit-sprite scene-pc w-7 h-7"></span>
+          <span>イラスト設定・バックアップ</span>
+        </h2>
+        <button onclick="closeSettingsModal()" class="p-2 rounded-full hover:bg-rose-100/70 text-stone-500 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-5 text-sm max-h-[80vh] overflow-y-auto">
+        <!-- イラストカスタマイズ設定 -->
+        <div class="bg-rose-50/70 border border-rose-200/80 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-rose-950 flex items-center gap-1.5">
+              <i data-lucide="sparkles" class="w-4 h-4 text-rose-500"></i>
+              <span>うさぎイラストの表示設定</span>
+            </h3>
+            <span id="opacity-value-label" class="text-xs font-bold text-rose-700 bg-white px-2 py-0.5 rounded-full border border-rose-200">22%</span>
+          </div>
+
+          <!-- 背景イラストの濃さスライダー -->
+          <div>
+            <label for="bg-opacity-slider" class="block text-xs text-stone-600 mb-1">背景イラストの濃さ（0%で非表示）</label>
+            <input type="range" id="bg-opacity-slider" min="0" max="60" value="22" oninput="handleOpacityChange(this.value)"
+              class="w-full accent-rose-500 cursor-pointer">
+          </div>
+
+          <!-- イラストシート差し替え（ローカル保存対応） -->
+          <div class="pt-1">
+            <p class="text-xs text-stone-600 mb-1.5">イラストシート画像を変更・端末に保存：</p>
+            <div class="flex items-center gap-2">
+              <label class="flex-1 py-2 px-3 rounded-xl bg-white hover:bg-rose-100/60 border border-rose-200 text-rose-800 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer">
+                <i data-lucide="image" class="w-4 h-4 text-rose-500"></i>
+                <span>画像ファイルを選択</span>
+                <input type="file" id="custom-rabbit-input" accept="image/*" onchange="handleCustomRabbitImage(event)" class="hidden">
+              </label>
+              <button type="button" onclick="resetRabbitImage()" class="py-2 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-600 text-xs font-medium cursor-pointer">
+                初期に戻す
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-amber-50 border border-amber-200/80 rounded-2xl p-3.5 text-amber-900 leading-relaxed">
+          <p class="font-bold mb-1">機種変更やデータ保全について</p>
+          <p class="text-xs">このアプリのデータはサーバーに送信されず、お使いのブラウザ内に保存されています。スマホの機種変更時や万が一の備えに、ファイルとして書き出し（保存）ができます。</p>
+        </div>
+
+        <!-- エクスポート -->
+        <div class="space-y-2">
+          <h3 class="font-bold text-stone-700">1. データをファイルに保存（書き出し）</h3>
+          <button onclick="exportDataJSON()" class="w-full py-3 px-4 rounded-xl bg-stone-800 hover:bg-stone-700 text-white font-medium flex items-center justify-center gap-2 transition cursor-pointer">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>バックアップファイルをダウンロード (.json)</span>
+          </button>
+        </div>
+
+        <!-- インポート -->
+        <div class="space-y-2 pt-2 border-t border-stone-100">
+          <h3 class="font-bold text-stone-700">2. ファイルからデータを復元（読み込み）</h3>
+          <p class="text-xs text-stone-500">保存したバックアップファイル（.json）を選択して復元します。</p>
+          <label class="w-full py-3 px-4 rounded-xl border-2 border-dashed border-stone-300 hover:border-rose-400 bg-stone-50 hover:bg-rose-50/40 text-stone-700 font-medium flex items-center justify-center gap-2 transition cursor-pointer">
+            <i data-lucide="upload" class="w-4 h-4 text-rose-500"></i>
+            <span>ファイルを選択して復元する</span>
+            <input type="file" id="import-file-input" accept=".json" onchange="importDataJSON(event)" class="hidden">
+          </label>
+        </div>
+
+        <!-- サンプルデータリセット / 全消去 -->
+        <div class="pt-3 border-t border-stone-100 flex items-center justify-between text-xs">
+          <button onclick="loadSampleDataIfEmpty(true)" class="text-stone-500 hover:text-stone-800 underline cursor-pointer">
+            見本データを追加する
+          </button>
+          <button onclick="requestResetAllData()" class="text-rose-600 hover:text-rose-700 underline cursor-pointer">
+            すべてのデータを初期化
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== カスタム確認ダイアログ（confirm()代替） ==================== -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl shadow-xl p-5 space-y-4 animate-fade-in">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirm-title" class="font-bold text-base text-stone-800">確認</h3>
+          <p id="confirm-message" class="text-sm text-stone-600 mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-stone-600 hover:bg-stone-100 cursor-pointer">
+          やめる
+        </button>
+        <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-sm font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer">
+          実行する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== トースト通知メッセージ ==================== -->
+  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 w-full max-w-sm px-4"></div>
+
+  <script>
+    // ==========================================
+    // 1. 定数・カテゴリ定義・イラスト設定
+    // ==========================================
+    const STORAGE_KEY = 'family_contact_todo_v1';
+    const RABBIT_IMG_KEY = 'family_contact_rabbit_img_v1';
+    const RABBIT_OPACITY_KEY = 'family_contact_rabbit_opacity_v1';
+
+    // 生成された文字なし親子うさぎイラストシート（初期値）
+    const DEFAULT_RABBIT_SHEET_URL = 'watermarked_img_11236844507487694846.jpg';
+    let currentRabbitSheetUrl = DEFAULT_RABBIT_SHEET_URL;
+
+    const CATEGORIES = {
+      all: {
+        id: 'all',
+        label: 'すべて',
+        shortLabel: 'すべて',
+        icon: 'layers',
+        rabbitScene: 'scene-mail',
+        badgeBg: 'bg-rose-100/80',
+        badgeText: 'text-rose-700',
+        borderColor: 'border-rose-200',
+        activeBg: 'bg-stone-800 text-white border-stone-800'
+      },
+      waiting_reply: {
+        id: 'waiting_reply',
+        label: '返信待ち（メール・LINE）',
+        shortLabel: '返信待ち',
+        icon: 'clock',
+        rabbitScene: 'scene-mail',
+        badgeBg: 'bg-amber-100',
+        badgeText: 'text-amber-800',
+        borderColor: 'border-amber-200',
+        activeBg: 'bg-amber-500 text-white border-amber-500'
+      },
+      send_message: {
+        id: 'send_message',
+        label: 'メール・LINEする',
+        shortLabel: 'メール・LINE',
+        icon: 'send',
+        rabbitScene: 'scene-pc',
+        badgeBg: 'bg-sky-100',
+        badgeText: 'text-sky-800',
+        borderColor: 'border-sky-200',
+        activeBg: 'bg-sky-600 text-white border-sky-600'
+      },
+      call: {
+        id: 'call',
+        label: '電話する',
+        shortLabel: '電話する',
+        icon: 'phone',
+        rabbitScene: 'scene-phone',
+        badgeBg: 'bg-emerald-100',
+        badgeText: 'text-emerald-800',
+        borderColor: 'border-emerald-200',
+        activeBg: 'bg-emerald-600 text-white border-emerald-600'
+      },
+      todo: {
+        id: 'todo',
+        label: 'やること',
+        shortLabel: 'やること',
+        icon: 'check-square',
+        rabbitScene: 'scene-doc',
+        badgeBg: 'bg-purple-100',
+        badgeText: 'text-purple-800',
+        borderColor: 'border-purple-200',
+        activeBg: 'bg-purple-600 text-white border-purple-600'
+      }
+    };
+
+    // ==========================================
+    // 2. アプリ状態管理
+    // ==========================================
+    let tasks = [];
+    let selectedPeriod = 'today'; // 'today' または '1' 〜 '12'
+    let selectedCategory = 'all'; // 'all' または CATEGORIES のキー
+    let isCompletedExpanded = false;
+    let confirmCallback = null;
+
+    // 日付ユーティリティ（ローカルタイムゾーン基準 YYYY-MM-DD）
+    function getTodayDateString() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getCurrentMonthNumber() {
+      return new Date().getMonth() + 1; // 1 〜 12
+    }
+
+    // 2つのYYYY-MM-DD間の経過日数を計算
+    function getDaysElapsed(fromDateStr) {
+      if (!fromDateStr) return 0;
+      const [fy, fm, fd] = fromDateStr.split('-').map(Number);
+      const fromDate = new Date(fy, fm - 1, fd);
+      const now = new Date();
+      const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const diffTime = todayDate - fromDate;
+      return Math.floor(diffTime / (1000 * 60 * 60 * 24));
+    }
+
+    // ==========================================
+    // 3. 初期化 & ローカルストレージ処理
+    // ==========================================
+    function initApp() {
+      // 今日の日付ヘッダー表示
+      const now = new Date();
+      const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+      const dateStr = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日（${weekdays[now.getDay()]}）`;
+      document.getElementById('today-date-label').textContent = dateStr;
+
+      initRabbitDecorations();
+      loadTasksFromStorage();
+      renderModalCategoryOptions();
+      renderAll();
+    }
+
+    /**
+     * 親子うさぎイラストシートの読み込みと背景透過・スプライト適用
+     */
+    function initRabbitDecorations() {
+      try {
+        const savedImg = localStorage.getItem(RABBIT_IMG_KEY);
+        if (savedImg) {
+          currentRabbitSheetUrl = savedImg;
+        }
+        const savedOpacity = localStorage.getItem(RABBIT_OPACITY_KEY);
+        const opacityVal = savedOpacity !== null ? Number(savedOpacity) : 22;
+        applyBackgroundOpacity(opacityVal);
+      } catch (e) {
+        console.warn('イラスト設定の読み込みエラー:', e);
+      }
+
+      applyRabbitSpriteStyles(currentRabbitSheetUrl);
+      processRabbitSheetTransparency(currentRabbitSheetUrl);
+    }
+
+    /**
+     * すべての .rabbit-sprite 要素に画像URLを適用
+     */
+    function applyRabbitSpriteStyles(imageUrl) {
+      let styleTag = document.getElementById('dynamic-rabbit-sprite-style');
+      if (!styleTag) {
+        styleTag = document.createElement('style');
+        styleTag.id = 'dynamic-rabbit-sprite-style';
+        document.head.appendChild(styleTag);
+      }
+      styleTag.textContent = `
+        .rabbit-sprite {
+          background-image: url("${imageUrl}");
+        }
+      `;
+    }
+
+    /**
+     * HTML5 Canvasで白背景を透明化処理（CORS制限時はCSS multiplyが自動フォールバック）
+     */
+    function processRabbitSheetTransparency(srcUrl) {
+      const img = new Image();
+      if (!srcUrl.startsWith('data:')) {
+        img.crossOrigin = 'Anonymous';
+      }
+      img.onload = function() {
+        try {
+          const canvas = document.createElement('canvas');
+          const maxDim = 1024;
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const data = imageData.data;
+
+          // 白〜ごく薄いクリーム色の背景ピクセルを滑らかに透過
+          for (let i = 0; i < data.length; i += 4) {
+            const r = data[i];
+            const g = data[i + 1];
+            const b = data[i + 2];
+            if (r > 242 && g > 242 && b > 242) {
+              data[i + 3] = 0;
+            } else if (r > 228 && g > 228 && b > 228) {
+              const avg = (r + g + b) / 3;
+              const alpha = Math.max(0, Math.min(255, Math.round((245 - avg) * 15)));
+              data[i + 3] = alpha;
+            }
+          }
+          ctx.putImageData(imageData, 0, 0);
+          const transparentDataUrl = canvas.toDataURL('image/png');
+          applyRabbitSpriteStyles(transparentDataUrl);
+        } catch (err) {
+          // CORS制限等でCanvasピクセル操作できない場合はCSSのmix-blend-mode: multiplyで綺麗に透過表示
+          applyRabbitSpriteStyles(srcUrl);
+        }
+      };
+      img.onerror = function() {
+        console.warn('イラスト画像の読み込みに失敗しました。');
+      };
+      img.src = srcUrl;
+    }
+
+    function applyBackgroundOpacity(percentVal) {
+      const clamped = Math.max(0, Math.min(60, Number(percentVal)));
+      const bgLayer = document.getElementById('rabbit-bg-layer');
+      if (bgLayer) {
+        bgLayer.style.opacity = (clamped / 100).toFixed(2);
+      }
+      const slider = document.getElementById('bg-opacity-slider');
+      if (slider) slider.value = clamped;
+      const label = document.getElementById('opacity-value-label');
+      if (label) label.textContent = `${clamped}%`;
+    }
+
+    function handleOpacityChange(val) {
+      applyBackgroundOpacity(val);
+      try {
+        localStorage.setItem(RABBIT_OPACITY_KEY, String(val));
+      } catch (e) {}
+    }
+
+    function handleCustomRabbitImage(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          // localStorage容量に収まるようリサイズして保存
+          const canvas = document.createElement('canvas');
+          const maxDim = 900;
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          const resizedDataUrl = canvas.toDataURL('image/jpeg', 0.88);
+          try {
+            localStorage.setItem(RABBIT_IMG_KEY, resizedDataUrl);
+            currentRabbitSheetUrl = resizedDataUrl;
+            processRabbitSheetTransparency(resizedDataUrl);
+            showToast('うさぎイラストを更新しました！');
+          } catch (err) {
+            showToast('画像サイズが大きいため保存できませんでした', 'error');
+          }
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function resetRabbitImage() {
+      try {
+        localStorage.removeItem(RABBIT_IMG_KEY);
+      } catch (e) {}
+      currentRabbitSheetUrl = DEFAULT_RABBIT_SHEET_URL;
+      applyRabbitSpriteStyles(DEFAULT_RABBIT_SHEET_URL);
+      processRabbitSheetTransparency(DEFAULT_RABBIT_SHEET_URL);
+      showToast('初期のうさぎイラストに戻しました');
+    }
+
+    function loadTasksFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          tasks = JSON.parse(raw);
+        } else {
+          // 初回アクセス時は使い方がすぐ分かる見本データをセット
+          loadSampleDataIfEmpty(false);
+        }
+      } catch (e) {
+        console.error('データの読み込みに失敗しました:', e);
+        tasks = [];
+      }
+    }
+
+    function saveTasksToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      } catch (e) {
+        showToast('保存容量がいっぱいか、ブラウザの制限で保存できませんでした', 'error');
+      }
+    }
+
+    function loadSampleDataIfEmpty(forceAdd = false) {
+      const todayStr = getTodayDateString();
+      // 昨日の日付（繰り越し表示のデモ用）
+      const yesterday = new Date();
+      yesterday.setDate(yesterday.getDate() - 2);
+      const twoDaysAgoStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+
+      const nextMonth = (getCurrentMonthNumber() % 12) + 1;
+
+      const sampleItems = [
+        {
+          id: 'sample-' + Date.now() + '-1',
+          title: '佐藤さん（日程調整の返信待ち）',
+          category: 'waiting_reply',
+          timing: 'today',
+          dueDate: '',
+          memo: 'LINEで来週のランチ候補日を送った。返事待ち。',
+          completed: false,
+          createdDate: twoDaysAgoStr,
+          completedAt: null
+        },
+        {
+          id: 'sample-' + Date.now() + '-2',
+          title: '歯医者さんに予約変更の電話',
+          category: 'call',
+          timing: 'today',
+          dueDate: '',
+          memo: '午前中の診療時間内に電話する',
+          completed: false,
+          createdDate: todayStr,
+          completedAt: null
+        },
+        {
+          id: 'sample-' + Date.now() + '-3',
+          title: '鈴木さんへお礼メールを送る',
+          category: 'send_message',
+          timing: 'today',
+          dueDate: '',
+          memo: '先日の資料の件',
+          completed: false,
+          createdDate: todayStr,
+          completedAt: null
+        },
+        {
+          id: 'sample-' + Date.now() + '-4',
+          title: `${nextMonth}月の親戚・友人への連絡`,
+          category: 'send_message',
+          timing: String(nextMonth),
+          dueDate: '',
+          memo: `${nextMonth}月になったら自動で「今日・今すぐ」に表示されます`,
+          completed: false,
+          createdDate: todayStr,
+          completedAt: null
+        }
+      ];
+
+      if (forceAdd) {
+        tasks = [...sampleItems, ...tasks];
+        saveTasksToStorage();
+        renderAll();
+        closeSettingsModal();
+        showToast('見本データを追加しました');
+      } else {
+        tasks = sampleItems;
+        saveTasksToStorage();
+      }
+    }
+
+    // ==========================================
+    // 4. 自動繰り越し＆月別表示ロジック
+    // ==========================================
+    /**
+     * 指定された時期タブ（'today' または '1'〜'12'）に該当するタスクかを判定
+     */
+    function isTaskInPeriod(task, period) {
+      const currentMonth = getCurrentMonthNumber();
+
+      if (period === 'today') {
+        // 1. 「今日・今すぐ」に設定されたタスクは完了するまで毎日表示（自動繰り越し）
+        if (task.timing === 'today') return true;
+
+        // 2. 月指定（1月〜12月）のタスクも、カレンダーがその月（または設定月の到来）になったら自動で「今日・今すぐ」に合流させる
+        const targetMonth = Number(task.timing);
+        if (!isNaN(targetMonth) && targetMonth === currentMonth) {
+          return true;
+        }
+        return false;
+      } else {
+        // 1月〜12月の個別月タブを開いている場合
+        return String(task.timing) === String(period);
+      }
+    }
+
+    // ==========================================
+    // 5. レンダリング関数群
+    // ==========================================
+    function renderAll() {
+      renderPeriodTabs();
+      renderCategoryTabs();
+      renderTaskLists();
+      lucide.createIcons();
+    }
+
+    function renderPeriodTabs() {
+      const container = document.getElementById('period-tabs');
+      const currentMonth = getCurrentMonthNumber();
+
+      // 「今日・今すぐ」タブの未完了件数を計算
+      const todayCount = tasks.filter(t => !t.completed && isTaskInPeriod(t, 'today')).length;
+
+      let html = `
+        <button onclick="selectPeriod('today')"
+          class="shrink-0 px-3.5 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5 transition cursor-pointer border ${
+            selectedPeriod === 'today'
+              ? 'bg-rose-500 text-white border-rose-500 shadow-xs'
+              : 'bg-white text-stone-700 border-rose-200/80 hover:bg-rose-50/60'
+          }">
+          <i data-lucide="sun" class="w-4 h-4"></i>
+          <span>今日・今すぐ</span>
+          ${todayCount > 0 ? `<span class="px-1.5 py-0.2 text-xs rounded-full ${selectedPeriod === 'today' ? 'bg-white text-rose-600' : 'bg-rose-100 text-rose-800'}">${todayCount}</span>` : ''}
+        </button>
+      `;
+
+      // 1月〜12月タブ
+      for (let m = 1; m <= 12; m++) {
+        const mStr = String(m);
+        const count = tasks.filter(t => !t.completed && String(t.timing) === mStr).length;
+        const isCurrentMonth = (m === currentMonth);
+        const isSelected = (selectedPeriod === mStr);
+
+        html += `
+          <button onclick="selectPeriod('${mStr}')"
+            class="shrink-0 px-3 py-2 rounded-xl text-sm font-medium flex items-center gap-1 transition cursor-pointer border ${
+              isSelected
+                ? 'bg-stone-800 text-white border-stone-800 shadow-xs font-bold'
+                : isCurrentMonth
+                  ? 'bg-rose-50/90 text-rose-900 border-rose-300 hover:bg-rose-100/70'
+                  : 'bg-white text-stone-600 border-stone-200 hover:bg-rose-50/40'
+            }">
+            <span>${m}月</span>
+            ${isCurrentMonth ? '<span class="text-[10px] bg-rose-500 text-white px-1 rounded">今月</span>' : ''}
+            ${count > 0 ? `<span class="text-xs px-1.5 rounded-full ${isSelected ? 'bg-stone-600 text-white' : 'bg-stone-100 text-stone-700 font-bold'}">${count}</span>` : ''}
+          </button>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    function renderCategoryTabs() {
+      const container = document.getElementById('category-tabs');
+      const keys = ['all', 'waiting_reply', 'send_message', 'call', 'todo'];
+
+      // 現在選択中の時期タブにおける各カテゴリの未完了件数
+      const periodTasks = tasks.filter(t => !t.completed && isTaskInPeriod(t, selectedPeriod));
+
+      let html = '';
+      keys.forEach(key => {
+        const cat = CATEGORIES[key];
+        const count = key === 'all'
+          ? periodTasks.length
+          : periodTasks.filter(t => t.category === key).length;
+        const isSelected = (selectedCategory === key);
+
+        html += `
+          <button onclick="selectCategory('${key}')"
+            class="px-3 py-2 rounded-xl border text-left flex items-center justify-between transition cursor-pointer ${
+              isSelected
+                ? `${cat.activeBg} shadow-xs font-bold`
+                : 'bg-white/95 border-rose-200/70 text-stone-700 hover:bg-rose-50/60 font-medium'
+            } ${key === 'all' ? 'col-span-2 sm:col-span-1' : ''}">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="rabbit-sprite ${cat.rabbitScene} w-6 h-6 bg-white/90 rounded-md p-0.5"></span>
+              <span class="text-xs sm:text-sm truncate">${cat.shortLabel}</span>
+            </div>
+            <span class="text-xs px-1.5 py-0.5 rounded-full ml-1 ${
+              isSelected ? 'bg-white/25 text-white' : 'bg-rose-50 text-stone-600'
+            }">${count}</span>
+          </button>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function renderTaskLists() {
+      const currentMonth = getCurrentMonthNumber();
+      const viewTitleEl = document.getElementById('view-title');
+      const viewSubtitleEl = document.getElementById('view-subtitle');
+      const activeBadgeEl = document.getElementById('active-count-badge');
+      const viewRabbitEl = document.getElementById('view-rabbit-badge');
+
+      // 選択中カテゴリに応じたうさぎシーンをステータスバーに表示
+      const activeCatObj = CATEGORIES[selectedCategory] || CATEGORIES.all;
+      if (viewRabbitEl) {
+        viewRabbitEl.className = `rabbit-sprite ${activeCatObj.rabbitScene} w-10 h-10`;
+      }
+
+      if (selectedPeriod === 'today') {
+        viewTitleEl.textContent = '今日・今すぐ（対応中）';
+        viewSubtitleEl.textContent = `未完了の項目は翌日へ自動繰り越し（${currentMonth}月の予定も自動表示）`;
+      } else {
+        viewTitleEl.textContent = `${selectedPeriod}月の連絡・やること`;
+        if (Number(selectedPeriod) === currentMonth) {
+          viewSubtitleEl.textContent = `今月（${selectedPeriod}月）の予定は「今日・今すぐ」にも自動で表示されています`;
+        } else {
+          viewSubtitleEl.textContent = `${selectedPeriod}月になると自動的に「今日・今すぐ」リストへ合流します`;
+        }
+      }
+
+      // フィルタリング
+      const activeTasks = tasks.filter(t => {
+        if (t.completed) return false;
+        if (!isTaskInPeriod(t, selectedPeriod)) return false;
+        if (selectedCategory !== 'all' && t.category !== selectedCategory) return false;
+        return true;
+      });
+
+      const completedTasks = tasks.filter(t => {
+        if (!t.completed) return false;
+        if (selectedCategory !== 'all' && t.category !== selectedCategory) return false;
+        return true;
+      });
+
+      activeBadgeEl.textContent = `${activeTasks.length}件`;
+      document.getElementById('completed-count-badge').textContent = completedTasks.length;
+
+      // アクティブリスト描画（空のときは該当シーンのうさぎを大きく可愛く表示）
+      const listContainer = document.getElementById('task-list-container');
+      if (activeTasks.length === 0) {
+        const emptyScene = selectedCategory === 'all' ? 'scene-meal' : activeCatObj.rabbitScene;
+        listContainer.innerHTML = `
+          <div class="bg-white/95 rounded-3xl border border-rose-200/70 p-8 text-center space-y-3 shadow-2xs">
+            <div class="w-24 h-24 rounded-3xl bg-rose-50/80 border border-rose-100 mx-auto flex items-center justify-center">
+              <span class="rabbit-sprite ${emptyScene} w-20 h-20"></span>
+            </div>
+            <p class="font-bold text-stone-700">表示する予定・連絡はありません</p>
+            <p class="text-xs text-stone-500">右上の「追加する」ボタンから新しい連絡ややることを登録できます。</p>
+          </div>
+        `;
+      } else {
+        listContainer.innerHTML = activeTasks.map(task => createTaskCardHTML(task)).join('');
+      }
+
+      // 完了済みリスト描画
+      const completedContainer = document.getElementById('completed-list-container');
+      if (completedTasks.length === 0) {
+        completedContainer.innerHTML = `<p class="text-xs text-stone-400 text-center py-4">完了済みの項目はまだありません</p>`;
+      } else {
+        completedContainer.innerHTML = completedTasks.map(task => createCompletedCardHTML(task)).join('');
+      }
+    }
+
+    function createTaskCardHTML(task) {
+      const cat = CATEGORIES[task.category] || CATEGORIES.todo;
+      const currentMonth = getCurrentMonthNumber();
+      const daysElapsed = getDaysElapsed(task.createdDate);
+
+      // 繰り越しバッジ判定（今日・今すぐ設定で、作成日から1日以上経過している場合）
+      let carryoverBadge = '';
+      if (task.timing === 'today' && daysElapsed >= 1) {
+        carryoverBadge = `
+          <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-rose-50 text-rose-600 border border-rose-200">
+            <i data-lucide="repeat" class="w-3 h-3"></i>
+            <span>繰り越し（${daysElapsed}日目）</span>
+          </span>
+        `;
+      } else if (task.timing !== 'today' && Number(task.timing) === currentMonth && selectedPeriod === 'today') {
+        carryoverBadge = `
+          <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">
+            <i data-lucide="calendar" class="w-3 h-3"></i>
+            <span>${task.timing}月の予定</span>
+          </span>
+        `;
+      }
+
+      // 日付指定バッジ
+      let dateBadge = '';
+      if (task.dueDate) {
+        const [, m, d] = task.dueDate.split('-');
+        dateBadge = `
+          <span class="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-stone-100 text-stone-600">
+            <i data-lucide="calendar-days" class="w-3 h-3"></i>
+            <span>${Number(m)}月${Number(d)}日</span>
+          </span>
+        `;
+      }
+
+      // 将来の月タブを見ているときに「今すぐリストに移す」ボタンを表示
+      let pullForwardBtn = '';
+      if (task.timing !== 'today' && Number(task.timing) !== currentMonth) {
+        pullForwardBtn = `
+          <button onclick="moveTaskToToday('${task.id}')"
+            class="text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2.5 py-1.5 rounded-lg flex items-center gap-1 transition cursor-pointer"
+            title="「今日・今すぐ」リストへ前倒しで移動します">
+            <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+            <span>今すぐリストに移す</span>
+          </button>
+        `;
+      }
+
+      return `
+        <div class="bg-white/95 rounded-2xl border border-rose-200/80 p-4 shadow-2xs hover:shadow-sm transition animate-fade-in flex items-start gap-3.5">
+          <!-- 大きくて押しやすいチェックボックス -->
+          <button onclick="toggleTaskComplete('${task.id}')" aria-label="完了にする"
+            class="mt-0.5 w-7 h-7 rounded-xl border-2 border-rose-300 hover:border-emerald-500 hover:bg-emerald-50 flex items-center justify-center shrink-0 transition cursor-pointer group">
+            <i data-lucide="check" class="w-4 h-4 text-emerald-600 opacity-0 group-hover:opacity-60 transition"></i>
+          </button>
+
+          <!-- メイン情報 -->
+          <div class="flex-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+              <span class="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-lg ${cat.badgeBg} ${cat.badgeText}">
+                <span class="rabbit-sprite ${cat.rabbitScene} w-4 h-4"></span>
+                <span>${cat.shortLabel}</span>
+              </span>
+              ${carryoverBadge}
+              ${dateBadge}
+            </div>
+
+            <h3 class="text-base sm:text-[17px] font-bold text-stone-800 leading-snug break-words">
+              ${escapeHTML(task.title)}
+            </h3>
+
+            ${task.memo ? `
+              <p class="mt-1.5 text-xs sm:text-sm text-stone-600 bg-rose-50/40 px-3 py-2 rounded-xl border border-rose-100/80 whitespace-pre-line break-words">
+                ${escapeHTML(task.memo)}
+              </p>
+            ` : ''}
+
+            ${pullForwardBtn ? `<div class="mt-2.5">${pullForwardBtn}</div>` : ''}
+          </div>
+
+          <!-- 編集・削除ボタン -->
+          <div class="flex flex-col sm:flex-row items-center gap-1 shrink-0">
+            <button onclick="openEditModal('${task.id}')" aria-label="編集"
+              class="p-2 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition cursor-pointer" title="編集">
+              <i data-lucide="pencil" class="w-4 h-4"></i>
+            </button>
+            <button onclick="requestDeleteTask('${task.id}')" aria-label="削除"
+              class="p-2 rounded-xl text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer" title="削除">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function createCompletedCardHTML(task) {
+      const cat = CATEGORIES[task.category] || CATEGORIES.todo;
+      return `
+        <div class="bg-stone-50/90 rounded-2xl border border-stone-200/70 px-4 py-3 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <button onclick="toggleTaskComplete('${task.id}')" aria-label="未完了に戻す"
+              class="w-6 h-6 rounded-lg bg-emerald-500 text-white flex items-center justify-center shrink-0 hover:bg-emerald-600 transition cursor-pointer" title="未完了に戻す">
+              <i data-lucide="check" class="w-4 h-4"></i>
+            </button>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] font-medium px-2 py-0.5 rounded bg-stone-200/80 text-stone-600">${cat.shortLabel}</span>
+                <span class="text-sm text-stone-500 line-through truncate">${escapeHTML(task.title)}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="toggleTaskComplete('${task.id}')" class="text-xs text-stone-500 hover:text-stone-800 px-2 py-1 rounded-lg hover:bg-stone-200/60 cursor-pointer">
+              戻す
+            </button>
+            <button onclick="requestDeleteTask('${task.id}')" class="p-1.5 text-stone-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 cursor-pointer" title="完全に削除">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // ==========================================
+    // 6. ユーザー操作ハンドラ
+    // ==========================================
+    function selectPeriod(period) {
+      selectedPeriod = period;
+      renderAll();
+    }
+
+    function selectCategory(category) {
+      selectedCategory = category;
+      renderAll();
+    }
+
+    function toggleCompletedSection() {
+      isCompletedExpanded = !isCompletedExpanded;
+      const wrapper = document.getElementById('completed-list-wrapper');
+      const chevron = document.getElementById('completed-chevron');
+      if (isCompletedExpanded) {
+        wrapper.classList.remove('hidden');
+        chevron.style.transform = 'rotate(180deg)';
+      } else {
+        wrapper.classList.add('hidden');
+        chevron.style.transform = 'rotate(0deg)';
+      }
+    }
+
+    function toggleTaskComplete(id) {
+      const task = tasks.find(t => t.id === id);
+      if (!task) return;
+
+      task.completed = !task.completed;
+      task.completedAt = task.completed ? new Date().toISOString() : null;
+      saveTasksToStorage();
+      renderAll();
+
+      if (task.completed) {
+        showToast('完了にしました！お疲れさまです');
+      } else {
+        showToast('未完了リストに戻しました');
+      }
+    }
+
+    function moveTaskToToday(id) {
+      const task = tasks.find(t => t.id === id);
+      if (!task) return;
+      task.timing = 'today';
+      task.createdDate = getTodayDateString();
+      saveTasksToStorage();
+      renderAll();
+      showToast('「今日・今すぐ」リストへ移動しました');
+    }
+
+    // ==========================================
+    // 7. モーダル制御（追加・編集）
+    // ==========================================
+    function renderModalCategoryOptions() {
+      const container = document.getElementById('modal-category-options');
+      const keys = ['waiting_reply', 'send_message', 'call', 'todo'];
+      container.innerHTML = keys.map((key, idx) => {
+        const cat = CATEGORIES[key];
+        return `
+          <label class="cursor-pointer">
+            <input type="radio" name="modal-category" value="${key}" ${idx === 0 ? 'checked' : ''} class="peer sr-only">
+            <div class="p-2.5 rounded-xl border-2 border-stone-200 peer-checked:border-rose-400 peer-checked:bg-rose-50/70 hover:bg-stone-50 flex items-center gap-2 transition">
+              <span class="w-8 h-8 rounded-lg ${cat.badgeBg} flex items-center justify-center shrink-0">
+                <span class="rabbit-sprite ${cat.rabbitScene} w-7 h-7"></span>
+              </span>
+              <span class="text-xs font-bold text-stone-700 leading-tight">${cat.shortLabel}</span>
+            </div>
+          </label>
+        `;
+      }).join('');
+    }
+
+    function openAddModal() {
+      document.getElementById('modal-title').textContent = '新しい予定・連絡を追加';
+      document.getElementById('task-id').value = '';
+      document.getElementById('task-title').value = '';
+      document.getElementById('task-memo').value = '';
+      document.getElementById('task-due-date').value = '';
+
+      // 現在開いているタブに合わせて初期値を賢くセット
+      const timingSelect = document.getElementById('task-timing');
+      timingSelect.value = selectedPeriod;
+
+      const defaultCat = (selectedCategory !== 'all') ? selectedCategory : 'waiting_reply';
+      const radio = document.querySelector(`input[name="modal-category"][value="${defaultCat}"]`);
+      if (radio) radio.checked = true;
+
+      const modal = document.getElementById('task-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+      setTimeout(() => document.getElementById('task-title').focus(), 50);
+    }
+
+    function openEditModal(id) {
+      const task = tasks.find(t => t.id === id);
+      if (!task) return;
+
+      document.getElementById('modal-title').textContent = '予定・連絡を編集';
+      document.getElementById('task-id').value = task.id;
+      document.getElementById('task-title').value = task.title;
+      document.getElementById('task-memo').value = task.memo || '';
+      document.getElementById('task-timing').value = task.timing || 'today';
+      document.getElementById('task-due-date').value = task.dueDate || '';
+
+      const radio = document.querySelector(`input[name="modal-category"][value="${task.category}"]`);
+      if (radio) radio.checked = true;
+
+      const modal = document.getElementById('task-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeTaskModal() {
+      const modal = document.getElementById('task-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleTimingChange() {
+      // 日付が選ばれたら、必要に応じて月を合わせる補助（任意入力なので強制はしない）
+    }
+
+    function handleSaveTask(event) {
+      event.preventDefault();
+      const id = document.getElementById('task-id').value;
+      const title = document.getElementById('task-title').value.trim();
+      if (!title) return;
+
+      const categoryRadio = document.querySelector('input[name="modal-category"]:checked');
+      const category = categoryRadio ? categoryRadio.value : 'todo';
+      const timing = document.getElementById('task-timing').value;
+      const dueDate = document.getElementById('task-due-date').value;
+      const memo = document.getElementById('task-memo').value.trim();
+
+      if (id) {
+        // 更新
+        const idx = tasks.findIndex(t => t.id === id);
+        if (idx !== -1) {
+          tasks[idx] = {
+            ...tasks[idx],
+            title,
+            category,
+            timing,
+            dueDate,
+            memo
+          };
+          showToast('変更を保存しました');
+        }
+      } else {
+        // 新規作成
+        const newTask = {
+          id: 'task-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          title,
+          category,
+          timing,
+          dueDate,
+          memo,
+          completed: false,
+          createdDate: getTodayDateString(),
+          completedAt: null
+        };
+        tasks.unshift(newTask);
+        showToast('リストに追加しました');
+      }
+
+      saveTasksToStorage();
+      closeTaskModal();
+      renderAll();
+    }
+
+    // ==========================================
+    // 8. 削除確認・設定・JSONバックアップ
+    // ==========================================
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onConfirm;
+
+      const btn = document.getElementById('confirm-ok-btn');
+      btn.onclick = () => {
+        if (confirmCallback) confirmCallback();
+        closeConfirmModal();
+      };
+
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      confirmCallback = null;
+    }
+
+    function requestDeleteTask(id) {
+      const task = tasks.find(t => t.id === id);
+      if (!task) return;
+      openConfirmModal(
+        '項目の削除',
+        `「${task.title}」をリストから削除しますか？`,
+        () => {
+          tasks = tasks.filter(t => t.id !== id);
+          saveTasksToStorage();
+          renderAll();
+          showToast('削除しました');
+        }
+      );
+    }
+
+    function requestClearAllCompleted() {
+      const completedCount = tasks.filter(t => t.completed).length;
+      if (completedCount === 0) return;
+      openConfirmModal(
+        '完了済みの履歴を削除',
+        `完了済みの ${completedCount} 件をすべて削除しますか？この操作は元に戻せません。`,
+        () => {
+          tasks = tasks.filter(t => !t.completed);
+          saveTasksToStorage();
+          renderAll();
+          showToast('完了済みの履歴を削除しました');
+        }
+      );
+    }
+
+    function openSettingsModal() {
+      const modal = document.getElementById('settings-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeSettingsModal() {
+      const modal = document.getElementById('settings-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function exportDataJSON() {
+      try {
+        const dataStr = JSON.stringify(tasks, null, 2);
+        const blob = new Blob([dataStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `renraku_todo_backup_${getTodayDateString()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('バックアップファイルを保存しました');
+      } catch (e) {
+        showToast('エクスポートに失敗しました', 'error');
+      }
+    }
+
+    function importDataJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (!Array.isArray(imported)) {
+            throw new Error('不正なファイル形式です');
+          }
+          openConfirmModal(
+            'データの復元',
+            `${imported.length}件のデータを読み込みます。現在のリストは上書きされますがよろしいですか？`,
+            () => {
+              tasks = imported;
+              saveTasksToStorage();
+              renderAll();
+              closeSettingsModal();
+              showToast('データを復元しました');
+            }
+          );
+        } catch (err) {
+          showToast('ファイルの読み込みに失敗しました。正しいJSONファイルを選択してください。', 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function requestResetAllData() {
+      openConfirmModal(
+        'すべてのデータを初期化',
+        '登録されているすべての連絡・やることデータを完全に消去します。よろしいですか？',
+        () => {
+          tasks = [];
+          saveTasksToStorage();
+          renderAll();
+          closeSettingsModal();
+          showToast('すべてのデータを初期化しました');
+        }
+      );
+    }
+
+    // ==========================================
+    // 9. ユーティリティ（HTMLエスケープ & トースト）
+    // ==========================================
+    function escapeHTML(str) {
+      if (!str) return '';
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bgClass = type === 'error' ? 'bg-rose-700' : 'bg-stone-800';
+      toast.className = `${bgClass} text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-full shadow-lg animate-fade-in`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.3s ease';
+        setTimeout(() => toast.remove(), 300);
+      }, 2600);
+    }
+
+    // アプリ起動
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
