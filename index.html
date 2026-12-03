@@ -12,6 +12,24 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Firebase SDK (あいことばクラウド保存・PC/スマホ同期用) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    window._firebaseModules = {
+      initializeApp,
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      getFirestore,
+      doc,
+      setDoc,
+      onSnapshot
+    };
+    window.dispatchEvent(new Event('firebase-sdk-ready'));
+  </script>
   <script>
     tailwind.config = {
       theme: {
@@ -30,7 +48,6 @@
     }
   </script>
   <style>
-    /* すべての要素で枠線・余白を含めた幅計算を徹底し、スマホでの横はみ出しを防止 */
     *, *::before, *::after {
       box-sizing: border-box;
     }
@@ -40,7 +57,6 @@
       overflow-x: hidden;
     }
 
-    /* スマホで入力欄をタップした際の自動ズーム（拡大による画面はみ出し）を防止 */
     input[type="text"],
     input[type="date"],
     select,
@@ -51,13 +67,11 @@
       min-width: 0;
     }
 
-    /* 長いお名前やメモがカードからはみ出さないよう確実に折り返し */
     .safe-wrap {
       word-break: break-word;
       overflow-wrap: anywhere;
     }
 
-    /* スムーズなスクロールとスクロールバー非表示（タブ用） */
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
@@ -79,14 +93,12 @@
     .rabbit-float {
       animation: gentleFloat 4.5s ease-in-out infinite;
     }
-    /* 白背景を自然に透過させるブレンド＆スプライト切り出し用 */
     .rabbit-sprite {
       background-repeat: no-repeat;
       mix-blend-mode: multiply;
       display: inline-block;
       flex-shrink: 0;
     }
-    /* 5つのシーン切り出し位置（2x2 + 中央レイアウト対応） */
     .scene-phone {
       background-size: 235% 235%;
       background-position: 6% 4%;
@@ -123,7 +135,6 @@
   <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-rose-200/70 shadow-2xs">
     <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
       <div class="flex items-center gap-2.5">
-        <!-- ヘッダーワンポイント：親子うさぎイラスト -->
         <div class="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200/80 flex items-center justify-center shadow-2xs overflow-hidden shrink-0">
           <span class="rabbit-sprite scene-phone w-11 h-11"></span>
         </div>
@@ -137,11 +148,15 @@
       </div>
 
       <div class="flex items-center gap-2">
+        <button onclick="openSettingsModal()" id="sync-status-pill" class="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200/70 hover:bg-rose-100 transition cursor-pointer" title="保存・同期モードの切り替え">
+          <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+          <span id="sync-status-text">端末保存</span>
+        </button>
         <button onclick="openAddModal()" class="bg-rose-500 hover:bg-rose-600 active:scale-95 text-white font-bold text-sm px-3.5 py-2.5 rounded-xl shadow-xs flex items-center gap-1.5 transition cursor-pointer">
           <i data-lucide="plus" class="w-4 h-4"></i>
           <span>追加する</span>
         </button>
-        <button onclick="openSettingsModal()" aria-label="設定とバックアップ" class="p-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/60 transition cursor-pointer" title="イラスト設定・バックアップ">
+        <button onclick="openSettingsModal()" aria-label="設定とバックアップ" class="p-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/60 transition cursor-pointer" title="保存設定・イラスト設定">
           <i data-lucide="settings" class="w-5 h-5"></i>
         </button>
       </div>
@@ -149,9 +164,7 @@
 
     <!-- 時期ナビゲーション（今日・今すぐ + 1月〜12月） -->
     <div class="max-w-3xl mx-auto px-4 pb-3">
-      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1" id="period-tabs">
-        <!-- JSで動的に生成 -->
-      </div>
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1" id="period-tabs"></div>
     </div>
   </header>
 
@@ -160,9 +173,7 @@
 
     <!-- カテゴリフィルター（5つのタブ） -->
     <section aria-label="カテゴリ絞り込み">
-      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2" id="category-tabs">
-        <!-- JSで動的に生成 -->
-      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2" id="category-tabs"></div>
     </section>
 
     <!-- 現在のビュー説明＆ステータスバー -->
@@ -182,9 +193,7 @@
     </div>
 
     <!-- タスクリスト本体 -->
-    <section id="task-list-container" class="space-y-3">
-      <!-- JSで動的に生成 -->
-    </section>
+    <section id="task-list-container" class="space-y-3"></section>
 
     <!-- 完了済みセクション（折りたたみ式） -->
     <section class="pt-4 border-t border-rose-200/70">
@@ -200,12 +209,10 @@
       <div id="completed-list-wrapper" class="hidden mt-3 space-y-2.5">
         <div class="flex justify-end">
           <button onclick="requestClearAllCompleted()" class="text-xs text-rose-600 hover:text-rose-700 hover:underline px-2 py-1 cursor-pointer">
-            完了済みをすべて削除
+            完了済みの履歴をすべて削除
           </button>
         </div>
-        <div id="completed-list-container" class="space-y-2">
-          <!-- JSで動的に生成 -->
-        </div>
+        <div id="completed-list-container" class="space-y-2"></div>
       </div>
     </section>
 
@@ -214,7 +221,7 @@
   <!-- フッター -->
   <footer class="relative z-10 py-6 text-center text-xs text-stone-400 flex items-center justify-center gap-2">
     <span class="rabbit-sprite scene-doc w-6 h-6 opacity-75"></span>
-    <span>連絡・やること管理リスト — ブラウザ内自動保存</span>
+    <span>連絡・やること管理リスト</span>
     <span class="rabbit-sprite scene-meal w-6 h-6 opacity-75"></span>
   </footer>
 
@@ -234,7 +241,6 @@
       <form id="task-form" onsubmit="handleSaveTask(event)" class="p-4 sm:p-5 space-y-4 w-full min-w-0">
         <input type="hidden" id="task-id">
 
-        <!-- 相手・内容（スマホ幅でもはみ出さないよう w-full min-w-0 を徹底） -->
         <div class="w-full min-w-0">
           <label for="task-title" class="block text-sm font-bold text-stone-700 mb-1.5">
             相手のお名前・やること <span class="text-rose-500">*</span>
@@ -243,19 +249,15 @@
             class="w-full min-w-0 px-3.5 py-3 rounded-xl border border-stone-300 focus:border-rose-400 focus:ring-2 focus:ring-rose-200 outline-hidden text-base transition">
         </div>
 
-        <!-- カテゴリ選択 -->
         <div class="w-full min-w-0">
           <label class="block text-sm font-bold text-stone-700 mb-1.5">種類（カテゴリ）</label>
-          <div class="grid grid-cols-2 gap-2 w-full min-w-0" id="modal-category-options">
-            <!-- JSでラジオボタン風カード生成 -->
-          </div>
+          <div class="grid grid-cols-2 gap-2 w-full min-w-0" id="modal-category-options"></div>
         </div>
 
-        <!-- 時期選択（スマホでは縦にすっきり積み重ね、広い画面で2列に配置） -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full min-w-0">
           <div class="w-full min-w-0">
             <label for="task-timing" class="block text-sm font-bold text-stone-700 mb-1.5">いつ連絡・対応する？</label>
-            <select id="task-timing" onchange="handleTimingChange()"
+            <select id="task-timing"
               class="w-full min-w-0 px-3 py-2.5 rounded-xl border border-stone-300 bg-white focus:border-rose-400 focus:ring-2 focus:ring-rose-200 outline-hidden text-base font-medium">
               <option value="today">今日・今すぐ（未完了は自動繰越）</option>
               <option value="1">1月に連絡・対応</option>
@@ -280,7 +282,6 @@
           </div>
         </div>
 
-        <!-- メモ -->
         <div class="w-full min-w-0">
           <label for="task-memo" class="block text-sm font-bold text-stone-700 mb-1.5">用件メモ（任意）</label>
           <textarea id="task-memo" rows="2" placeholder="例：来週の日程候補を送る、電話番号など"
@@ -299,13 +300,13 @@
     </div>
   </div>
 
-  <!-- ==================== モーダル：設定・イラストカスタマイズ・バックアップ ==================== -->
+  <!-- ==================== モーダル：設定・同期・イラストカスタマイズ・バックアップ ==================== -->
   <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/40 backdrop-blur-xs p-4 overflow-y-auto">
     <div class="bg-white w-full max-w-md rounded-3xl shadow-xl border border-rose-100 overflow-hidden animate-fade-in my-auto">
       <div class="px-5 py-4 border-b border-rose-100 flex items-center justify-between bg-rose-50/70">
         <h2 class="font-bold text-lg text-stone-800 flex items-center gap-2">
           <span class="rabbit-sprite scene-pc w-7 h-7"></span>
-          <span>イラスト設定・バックアップ</span>
+          <span>PC・スマホ同期・設定</span>
         </h2>
         <button onclick="closeSettingsModal()" class="p-2 rounded-full hover:bg-rose-100/70 text-stone-500 cursor-pointer">
           <i data-lucide="x" class="w-5 h-5"></i>
@@ -313,6 +314,40 @@
       </div>
 
       <div class="p-5 space-y-5 text-sm max-h-[80vh] overflow-y-auto">
+        <!-- PCとスマホで同じリストを共有・同期＆履歴消去対策 -->
+        <div class="bg-sky-50/80 border border-sky-200 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="font-bold text-sky-950 flex items-center gap-1.5">
+              <i data-lucide="refresh-cw" class="w-4 h-4 text-sky-600"></i>
+              <span>PC・スマホ同期（あいことば保存）</span>
+            </h3>
+            <span id="cloud-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-stone-200 text-stone-700">オフ（端末のみ）</span>
+          </div>
+          <p class="text-xs text-stone-600 leading-relaxed">
+            どのPC・スマホでも<strong>同じ「あいことば」</strong>を入れると、リストがリアルタイムで同期され、Chromeの履歴を消してもデータが消えなくなります。家族それぞれ別の言葉にすれば、お互いの予定は混ざりません。
+          </p>
+
+          <div class="space-y-2">
+            <label for="secret-passphrase-input" class="block text-xs font-bold text-stone-700">
+              あなたの「あいことば」（4文字以上・英数字やひらがな）
+            </label>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input type="text" id="secret-passphrase-input" placeholder="例：ひとみ1234、ぱぱ専用"
+                class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-sky-300 bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-200 outline-hidden text-base">
+              <button type="button" onclick="activatePassphraseSync()"
+                class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shrink-0 transition cursor-pointer">
+                この言葉で同期する
+              </button>
+            </div>
+            <div id="passphrase-active-controls" class="hidden pt-1 flex items-center justify-between text-xs">
+              <span class="text-sky-800 font-medium">現在「<strong id="active-passphrase-display"></strong>」で同期中</span>
+              <button type="button" onclick="deactivatePassphraseSync()" class="text-stone-500 hover:text-rose-600 underline cursor-pointer">
+                端末のみ保存に戻す
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- イラストカスタマイズ設定 -->
         <div class="bg-rose-50/70 border border-rose-200/80 rounded-2xl p-4 space-y-3">
           <div class="flex items-center justify-between">
@@ -323,14 +358,12 @@
             <span id="opacity-value-label" class="text-xs font-bold text-rose-700 bg-white px-2 py-0.5 rounded-full border border-rose-200">22%</span>
           </div>
 
-          <!-- 背景イラストの濃さスライダー -->
           <div>
             <label for="bg-opacity-slider" class="block text-xs text-stone-600 mb-1">背景イラストの濃さ（0%で非表示）</label>
             <input type="range" id="bg-opacity-slider" min="0" max="60" value="22" oninput="handleOpacityChange(this.value)"
               class="w-full accent-rose-500 cursor-pointer">
           </div>
 
-          <!-- イラストシート差し替え（ローカル保存対応） -->
           <div class="pt-1">
             <p class="text-xs text-stone-600 mb-1.5">イラストシート画像を変更・端末に保存：</p>
             <div class="flex items-center gap-2">
@@ -346,11 +379,6 @@
           </div>
         </div>
 
-        <div class="bg-amber-50 border border-amber-200/80 rounded-2xl p-3.5 text-amber-900 leading-relaxed">
-          <p class="font-bold mb-1">機種変更やデータ保全について</p>
-          <p class="text-xs">このアプリのデータはサーバーに送信されず、お使いのブラウザ内に保存されています。スマホの機種変更時や万が一の備えに、ファイルとして書き出し（保存）ができます。</p>
-        </div>
-
         <!-- エクスポート -->
         <div class="space-y-2">
           <h3 class="font-bold text-stone-700">1. データをファイルに保存（書き出し）</h3>
@@ -363,7 +391,6 @@
         <!-- インポート -->
         <div class="space-y-2 pt-2 border-t border-stone-100">
           <h3 class="font-bold text-stone-700">2. ファイルからデータを復元（読み込み）</h3>
-          <p class="text-xs text-stone-500">保存したバックアップファイル（.json）を選択して復元します。</p>
           <label class="w-full py-3 px-4 rounded-xl border-2 border-dashed border-stone-300 hover:border-rose-400 bg-stone-50 hover:bg-rose-50/40 text-stone-700 font-medium flex items-center justify-center gap-2 transition cursor-pointer">
             <i data-lucide="upload" class="w-4 h-4 text-rose-500"></i>
             <span>ファイルを選択して復元する</span>
@@ -371,7 +398,6 @@
           </label>
         </div>
 
-        <!-- サンプルデータリセット / 全消去 -->
         <div class="pt-3 border-t border-stone-100 flex items-center justify-between text-xs">
           <button onclick="loadSampleDataIfEmpty(true)" class="text-stone-500 hover:text-stone-800 underline cursor-pointer">
             見本データを追加する
@@ -384,7 +410,7 @@
     </div>
   </div>
 
-  <!-- ==================== カスタム確認ダイアログ（confirm()代替） ==================== -->
+  <!-- ==================== カスタム確認ダイアログ ==================== -->
   <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/50 backdrop-blur-xs p-4">
     <div class="bg-white w-full max-w-sm rounded-3xl shadow-xl p-5 space-y-4 animate-fade-in">
       <div class="flex items-start gap-3">
@@ -411,61 +437,59 @@
   <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 w-full max-w-sm px-4"></div>
 
   <script>
+    // ==============================================================
+    // ★ GitHub Pages 等でPC・スマホ同期を使う場合の設定欄 ★
+    // ==============================================================
+    const MANUAL_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDAqN5FcSkALWRG8hgLYxzuR9SKL8mzgOI",
+      authDomain: "kazoku-list.firebaseapp.com",
+      projectId: "kazoku-list",
+      storageBucket: "kazoku-list.firebasestorage.app",
+      messagingSenderId: "114486199829",
+      appId: "1:114486199829:web:a5c542f000fbf48673f01c"
+    };
+
     // ==========================================
     // 1. 定数・カテゴリ定義・イラスト設定
     // ==========================================
     const STORAGE_KEY = 'family_contact_todo_v1';
+    const PASSPHRASE_KEY = 'family_contact_passphrase_v1';
     const RABBIT_IMG_KEY = 'family_contact_rabbit_img_v1';
     const RABBIT_OPACITY_KEY = 'family_contact_rabbit_opacity_v1';
+    const APP_ID = typeof __app_id !== 'undefined' ? __app_id : 'family-contact-todo-app';
 
-    // 生成された文字なし親子うさぎイラストシート（同フォルダに rabbit.jpg / rabbit.png 等があれば優先表示）
     const DEFAULT_RABBIT_SHEET_URL = 'watermarked_img_11236844507487694846.jpg';
     let currentRabbitSheetUrl = DEFAULT_RABBIT_SHEET_URL;
 
-    /**
-     * いただいた親子うさぎイラスト（丸くふっくらした愛らしい輪郭、赤いリボン＆フリル襟のピンクワンピ、
-     * 三角襟の赤いワンピの小さなうさぎ）のタッチとプロポーションを忠実に再現した5シーンのベクターシート
-     */
     function createFallbackRabbitSheetDataUrl() {
       const svg = `
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
           <rect width="600" height="600" fill="#ffffff"/>
           <defs>
-            <!-- お姉さん（ママ）うさぎ：元イラストの丸みとバランスを忠実に再現 -->
             <g id="bunny-big">
-              <!-- 耳（長めで丸みのあるフォルム） -->
               <path d="M-26,-34 C-28,-86 -5,-88 -4,-34 Z" fill="#ffffff" stroke="#231815" stroke-width="5" stroke-linejoin="round"/>
               <path d="M-19,-40 C-20,-71 -10,-72 -10,-40 Z" fill="#ff9aa2"/>
               <path d="M4,-34 C5,-88 28,-86 26,-34 Z" fill="#ffffff" stroke="#231815" stroke-width="5" stroke-linejoin="round"/>
               <path d="M10,-40 C10,-72 20,-71 19,-40 Z" fill="#ff9aa2"/>
-              <!-- 足（丸く並んだ白い足） -->
               <path d="M-19,46 C-21,62 -2,64 -1,46 Z" fill="#ffffff" stroke="#231815" stroke-width="5" stroke-linejoin="round"/>
               <path d="M1,46 C2,64 21,62 19,46 Z" fill="#ffffff" stroke="#231815" stroke-width="5" stroke-linejoin="round"/>
-              <!-- 腕 -->
               <path d="M-24,20 C-36,28 -36,42 -26,41" fill="#ffffff" stroke="#231815" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
               <path d="M24,20 C36,28 36,42 26,41" fill="#ffffff" stroke="#231815" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-              <!-- ピンクのスカラップワンピース（Aライン） -->
               <path d="M-23,14 L23,14 L34,46 Q25,52 16,46 Q8,52 0,46 Q-8,52 -16,46 Q-25,52 -34,46 Z" fill="#ff5ca8" stroke="#231815" stroke-width="5" stroke-linejoin="round"/>
-              <!-- 白いもくもくフリル襟 -->
               <path d="M-15,15 C-14,22 -7,23 -5,18 C-3,24 3,24 5,18 C7,23 14,22 15,15" fill="#ffffff" stroke="#231815" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-              <!-- 顔（下膨れでふっくらした輪郭） -->
               <path d="M0,-38 C26,-38 41,-22 41,-3 C41,15 24,22 0,22 C-24,22 -41,15 -41,-3 C-41,-22 -26,-38 0,-38 Z" fill="#ffffff" stroke="#231815" stroke-width="5"/>
-              <!-- 目（少し縦長のつぶらな瞳）・大きなピンクほっぺ・鼻・ω口 -->
               <ellipse cx="-16" cy="-4" rx="4.4" ry="5.5" fill="#231815"/>
               <ellipse cx="16" cy="-4" rx="4.4" ry="5.5" fill="#231815"/>
               <circle cx="-26" cy="5" r="7.5" fill="#ff94a2"/>
               <circle cx="26" cy="5" r="7.5" fill="#ff94a2"/>
               <ellipse cx="0" cy="1" rx="3.2" ry="2.2" fill="#231815"/>
               <path d="M-6,4 Q-3,9 0,3 Q3,9 6,4" fill="none" stroke="#231815" stroke-width="3.6" stroke-linecap="round"/>
-              <!-- 左耳元の大きな赤いリボン（丸みのある結び目） -->
               <g transform="translate(-23, -34) rotate(-14)">
                 <path d="M-4,0 L-21,-12 C-26,-5 -26,5 -21,12 Z" fill="#f0324b" stroke="#231815" stroke-width="4.5" stroke-linejoin="round"/>
                 <path d="M4,0 L21,-12 C26,-5 26,5 21,12 Z" fill="#f0324b" stroke="#231815" stroke-width="4.5" stroke-linejoin="round"/>
                 <rect x="-6" y="-6" width="12" height="12" rx="5" fill="#f0324b" stroke="#231815" stroke-width="4.5"/>
               </g>
             </g>
-
-            <!-- 小さなうさぎ：丸みのある耳と三角襟の赤いワンピース -->
             <g id="bunny-small">
               <path d="M-17,-24 C-18,-58 -3,-59 -2,-24 Z" fill="#ffffff" stroke="#231815" stroke-width="4.5" stroke-linejoin="round"/>
               <path d="M-12,-29 C-13,-48 -7,-49 -7,-29 Z" fill="#ff9aa2"/>
@@ -475,12 +499,9 @@
               <path d="M1,32 C1,44 14,43 13,32 Z" fill="#ffffff" stroke="#231815" stroke-width="4.5" stroke-linejoin="round"/>
               <path d="M-16,13 C-24,19 -24,29 -17,28" fill="#ffffff" stroke="#231815" stroke-width="4.5" stroke-linecap="round"/>
               <path d="M16,13 C24,19 24,29 17,28" fill="#ffffff" stroke="#231815" stroke-width="4.5" stroke-linecap="round"/>
-              <!-- 赤い台形ワンピース -->
               <path d="M-16,10 L16,10 L23,33 L-23,33 Z" fill="#f0324b" stroke="#231815" stroke-width="4.5" stroke-linejoin="round"/>
-              <!-- 白い三角襟 -->
               <polygon points="-10,10 -2,18 0,10" fill="#ffffff" stroke="#231815" stroke-width="3.2" stroke-linejoin="round"/>
               <polygon points="10,10 2,18 0,10" fill="#ffffff" stroke="#231815" stroke-width="3.2" stroke-linejoin="round"/>
-              <!-- 顔 -->
               <path d="M0,-26 C18,-26 28,-15 28,-2 C28,10 16,15 0,15 C-16,15 -28,10 -28,-2 C-28,-15 -18,-26 0,-26 Z" fill="#ffffff" stroke="#231815" stroke-width="4.5"/>
               <ellipse cx="-11" cy="-3" rx="3.4" ry="4.2" fill="#231815"/>
               <ellipse cx="11" cy="-3" rx="3.4" ry="4.2" fill="#231815"/>
@@ -490,8 +511,6 @@
               <path d="M-4.5,3 Q-2,6.5 0,2.5 Q2,6.5 4.5,3" fill="none" stroke="#231815" stroke-width="3" stroke-linecap="round"/>
             </g>
           </defs>
-
-          <!-- 1. 左上：電話する -->
           <g transform="translate(105, 118)">
             <use href="#bunny-big"/>
             <rect x="-48" y="-16" width="17" height="30" rx="6" transform="rotate(-16 -39 -1)" fill="#f0324b" stroke="#231815" stroke-width="4"/>
@@ -502,8 +521,6 @@
             <path d="M-62,-32 Q-70,-44 -56,-50" fill="none" stroke="#ff5ca8" stroke-width="4" stroke-linecap="round"/>
             <path d="M36,-42 C36,-47 43,-47 43,-42 C43,-47 50,-47 50,-42 C50,-36 43,-31 43,-31 C43,-31 36,-36 36,-42 Z" fill="#ff94a2"/>
           </g>
-
-          <!-- 2. 右上：メールする -->
           <g transform="translate(468, 118)">
             <use href="#bunny-big"/>
             <rect x="-12" y="5" width="24" height="35" rx="5" fill="#94a3b8" stroke="#231815" stroke-width="4"/>
@@ -511,16 +528,12 @@
             <polyline points="-61,-40 -48,-30 -35,-43" fill="none" stroke="#231815" stroke-width="3.4"/>
             <g transform="translate(54, 18)"><use href="#bunny-small"/></g>
           </g>
-
-          <!-- 3. 中央：パソコンする -->
           <g transform="translate(310, 300)">
             <use href="#bunny-big"/>
             <polygon points="-58,38 -17,38 -9,13 -50,13" fill="#e2e8f0" stroke="#231815" stroke-width="4" stroke-linejoin="round"/>
             <rect x="-64" y="38" width="54" height="8" rx="3" fill="#64748b" stroke="#231815" stroke-width="3.8"/>
             <g transform="translate(56, 18)"><use href="#bunny-small"/></g>
           </g>
-
-          <!-- 4. 左下：書類をつくる -->
           <g transform="translate(105, 480)">
             <use href="#bunny-big"/>
             <rect x="-38" y="36" width="76" height="22" rx="3" fill="#ffffff" stroke="#231815" stroke-width="4"/>
@@ -528,8 +541,6 @@
             <line x1="-26" y1="51" x2="14" y2="51" stroke="#64748b" stroke-width="3.2"/>
             <g transform="translate(56, 18)"><use href="#bunny-small"/></g>
           </g>
-
-          <!-- 5. 右下：ごはんを食べる -->
           <g transform="translate(485, 480)">
             <use href="#bunny-big"/>
             <ellipse cx="0" cy="48" rx="35" ry="11" fill="#bae6fd" stroke="#231815" stroke-width="4"/>
@@ -542,7 +553,6 @@
       return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.trim());
     }
 
-    // カテゴリ定義（それぞれのカテゴリに親子うさぎのシーンを割り当て）
     const CATEGORIES = {
       all: {
         shortLabel: 'すべて',
@@ -585,12 +595,18 @@
     // 2. アプリ状態管理
     // ==========================================
     let tasks = [];
-    let selectedPeriod = 'today'; // 'today' または '1' 〜 '12'
-    let selectedCategory = 'all'; // 'all' または CATEGORIES のキー
+    let selectedPeriod = 'today';
+    let selectedCategory = 'all';
     let isCompletedExpanded = false;
     let confirmCallback = null;
 
-    // 日付ユーティリティ（ローカルタイムゾーン基準 YYYY-MM-DD）
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let activePassphrase = '';
+    let unsubscribeSnapshot = null;
+    let isApplyingRemoteUpdate = false;
+
     function getTodayDateString() {
       const now = new Date();
       const y = now.getFullYear();
@@ -600,10 +616,9 @@
     }
 
     function getCurrentMonthNumber() {
-      return new Date().getMonth() + 1; // 1 〜 12
+      return new Date().getMonth() + 1;
     }
 
-    // 2つのYYYY-MM-DD間の経過日数を計算
     function getDaysElapsed(fromDateStr) {
       if (!fromDateStr) return 0;
       const [fy, fm, fd] = fromDateStr.split('-').map(Number);
@@ -615,10 +630,9 @@
     }
 
     // ==========================================
-    // 3. 初期化 & ローカルストレージ処理
+    // 3. 初期化 & ローカルストレージ / クラウド同期
     // ==========================================
     function initApp() {
-      // 今日の日付ヘッダー表示
       const now = new Date();
       const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
       const dateStr = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日（${weekdays[now.getDay()]}）`;
@@ -628,11 +642,177 @@
       loadTasksFromStorage();
       renderModalCategoryOptions();
       renderAll();
+
+      try {
+        const savedPass = localStorage.getItem(PASSPHRASE_KEY);
+        if (savedPass && savedPass.trim().length >= 4) {
+          activePassphrase = savedPass.trim();
+          updateSyncStatusUI(true);
+        }
+      } catch (e) {}
+
+      initFirebaseProtection();
     }
 
-    /**
-     * 親子うさぎイラストシートの読み込みと背景透過・スプライト適用
-     */
+    async function initFirebaseProtection() {
+      if (!window._firebaseModules) {
+        window.addEventListener('firebase-sdk-ready', initFirebaseProtection, { once: true });
+        return;
+      }
+
+      let firebaseConfig = null;
+      if (MANUAL_FIREBASE_CONFIG && typeof MANUAL_FIREBASE_CONFIG === 'object') {
+        firebaseConfig = MANUAL_FIREBASE_CONFIG;
+      } else if (typeof __firebase_config !== 'undefined') {
+        firebaseConfig = JSON.parse(__firebase_config);
+      }
+
+      if (!firebaseConfig) return;
+
+      try {
+        const { initializeApp, getAuth, signInAnonymously, signInWithCustomToken, getFirestore } = window._firebaseModules;
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+
+        if (activePassphrase) {
+          connectPassphraseRoom(activePassphrase, false);
+        }
+      } catch (err) {
+        console.warn('クラウド同期の初期化スキップ（端末保存で動作）:', err);
+      }
+    }
+
+    async function hashPassphrase(phrase) {
+      const normalized = phrase.trim().toLowerCase();
+      const encoder = new TextEncoder();
+      const data = encoder.encode('family_todo_salt_' + normalized);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+    }
+
+    async function activatePassphraseSync() {
+      const input = document.getElementById('secret-passphrase-input');
+      const rawPhrase = (input ? input.value : '').trim();
+      if (rawPhrase.length < 4) {
+        showToast('安全のため4文字以上のあいことばを入力してください', 'error');
+        return;
+      }
+      if (!db || !currentUser) {
+        showToast('先にFirebaseの設定鍵をコードに貼り付けるとPC・スマホ同期が有効になります', 'error');
+        return;
+      }
+
+      activePassphrase = rawPhrase;
+      try {
+        localStorage.setItem(PASSPHRASE_KEY, activePassphrase);
+      } catch (e) {}
+
+      updateSyncStatusUI(true);
+      await connectPassphraseRoom(activePassphrase, true);
+    }
+
+    async function connectPassphraseRoom(phrase, isManualTrigger) {
+      if (!db || !currentUser || !window._firebaseModules) return;
+      const { doc, setDoc, onSnapshot } = window._firebaseModules;
+
+      if (unsubscribeSnapshot) {
+        unsubscribeSnapshot();
+        unsubscribeSnapshot = null;
+      }
+
+      try {
+        const roomKey = await hashPassphrase(phrase);
+        const docRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'passphrase_lists', roomKey);
+        let isFirstSnapshot = true;
+
+        unsubscribeSnapshot = onSnapshot(docRef, async (snap) => {
+          if (snap.exists()) {
+            const remoteData = snap.data();
+            if (Array.isArray(remoteData.tasks)) {
+              isApplyingRemoteUpdate = true;
+              tasks = remoteData.tasks;
+              saveTasksToStorage(true);
+              renderAll();
+              isApplyingRemoteUpdate = false;
+              if (isFirstSnapshot && isManualTrigger) {
+                showToast(`「${phrase}」のデータを復元・同期しました！`);
+              }
+            }
+          } else {
+            await setDoc(docRef, {
+              tasks: tasks,
+              updatedAt: new Date().toISOString()
+            });
+            if (isFirstSnapshot && isManualTrigger) {
+              showToast(`「${phrase}」でPC・スマホ同期を開始しました！`);
+            }
+          }
+          isFirstSnapshot = false;
+        }, (error) => {
+          console.error('クラウド同期エラー:', error);
+          showToast('同期通信中にエラーが発生しました（Firebaseのルール設定を確認してください）', 'error');
+        });
+      } catch (err) {
+        console.error('接続エラー:', err);
+      }
+    }
+
+    function deactivatePassphraseSync() {
+      if (unsubscribeSnapshot) {
+        unsubscribeSnapshot();
+        unsubscribeSnapshot = null;
+      }
+      activePassphrase = '';
+      try {
+        localStorage.removeItem(PASSPHRASE_KEY);
+      } catch (e) {}
+      updateSyncStatusUI(false);
+      showToast('端末のみ保存モードに切り替えました');
+    }
+
+    function updateSyncStatusUI(isCloudActive) {
+      const pill = document.getElementById('sync-status-pill');
+      const pillText = document.getElementById('sync-status-text');
+      const badge = document.getElementById('cloud-badge');
+      const activeControls = document.getElementById('passphrase-active-controls');
+      const activeDisplay = document.getElementById('active-passphrase-display');
+      const input = document.getElementById('secret-passphrase-input');
+
+      if (isCloudActive && activePassphrase) {
+        if (pill) {
+          pill.className = 'flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition cursor-pointer';
+        }
+        if (pillText) pillText.textContent = '同期中';
+        if (badge) {
+          badge.textContent = 'オン（PC・スマホ同期中）';
+          badge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800';
+        }
+        if (activeControls) activeControls.classList.remove('hidden');
+        if (activeDisplay) activeDisplay.textContent = activePassphrase;
+        if (input && !input.value) input.value = activePassphrase;
+      } else {
+        if (pill) {
+          pill.className = 'flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200/70 hover:bg-rose-100 transition cursor-pointer';
+        }
+        if (pillText) pillText.textContent = '端末保存';
+        if (badge) {
+          badge.textContent = 'オフ（端末のみ）';
+          badge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-stone-200 text-stone-700';
+        }
+        if (activeControls) activeControls.classList.add('hidden');
+      }
+    }
+
     function initRabbitDecorations() {
       try {
         const savedImg = localStorage.getItem(RABBIT_IMG_KEY);
@@ -642,17 +822,12 @@
         const savedOpacity = localStorage.getItem(RABBIT_OPACITY_KEY);
         const opacityVal = savedOpacity !== null ? Number(savedOpacity) : 22;
         applyBackgroundOpacity(opacityVal);
-      } catch (e) {
-        console.warn('イラスト設定の読み込みエラー:', e);
-      }
+      } catch (e) {}
 
       applyRabbitSpriteStyles(currentRabbitSheetUrl);
       processRabbitSheetTransparency(currentRabbitSheetUrl);
     }
 
-    /**
-     * すべての .rabbit-sprite 要素に画像URLを適用
-     */
     function applyRabbitSpriteStyles(imageUrl) {
       let styleTag = document.getElementById('dynamic-rabbit-sprite-style');
       if (!styleTag) {
@@ -667,9 +842,6 @@
       `;
     }
 
-    /**
-     * HTML5 Canvasで白背景を透明化処理（CORS制限時はCSS multiplyが自動フォールバック）
-     */
     function processRabbitSheetTransparency(srcUrl) {
       const img = new Image();
       if (!srcUrl.startsWith('data:')) {
@@ -689,7 +861,6 @@
           const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
           const data = imageData.data;
 
-          // 白〜ごく薄いクリーム色の背景ピクセルを滑らかに透過
           for (let i = 0; i < data.length; i += 4) {
             const r = data[i];
             const g = data[i + 1];
@@ -706,12 +877,10 @@
           const transparentDataUrl = canvas.toDataURL('image/png');
           applyRabbitSpriteStyles(transparentDataUrl);
         } catch (err) {
-          // CORS制限等でCanvasピクセル操作できない場合はCSSのmix-blend-mode: multiplyで綺麗に透過表示
           applyRabbitSpriteStyles(srcUrl);
         }
       };
       img.onerror = function() {
-        // 画像ファイルが別フォルダ等で読み込めない場合は内蔵の親子うさぎイラストを表示
         const fallbackUrl = createFallbackRabbitSheetDataUrl();
         applyRabbitSpriteStyles(fallbackUrl);
       };
@@ -745,7 +914,6 @@
       reader.onload = function(e) {
         const img = new Image();
         img.onload = function() {
-          // localStorage容量に収まるようリサイズして保存
           const canvas = document.createElement('canvas');
           const maxDim = 900;
           const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
@@ -784,28 +952,39 @@
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
-          tasks = JSON.parse(raw);
-        } else {
-          // 初回アクセス時は使い方がすぐ分かる見本データをセット
-          loadSampleDataIfEmpty(false);
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            tasks = parsed;
+            return;
+          }
         }
       } catch (e) {
-        console.error('データの読み込みに失敗しました:', e);
-        tasks = [];
+        console.warn('ローカルデータの読み込みエラー:', e);
       }
+      loadSampleDataIfEmpty(false);
     }
 
-    function saveTasksToStorage() {
+    function saveTasksToStorage(skipCloudPush = false) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
       } catch (e) {
         showToast('保存容量がいっぱいか、ブラウザの制限で保存できませんでした', 'error');
       }
+
+      if (!skipCloudPush && !isApplyingRemoteUpdate && activePassphrase && db && currentUser && window._firebaseModules) {
+        const { doc, setDoc } = window._firebaseModules;
+        hashPassphrase(activePassphrase).then(roomKey => {
+          const docRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'passphrase_lists', roomKey);
+          setDoc(docRef, {
+            tasks: tasks,
+            updatedAt: new Date().toISOString()
+          }).catch(err => console.warn('クラウド自動保存エラー:', err));
+        });
+      }
     }
 
     function loadSampleDataIfEmpty(forceAdd = false) {
       const todayStr = getTodayDateString();
-      // 昨日の日付（繰り越し表示のデモ用）
       const yesterday = new Date();
       yesterday.setDate(yesterday.getDate() - 2);
       const twoDaysAgoStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
@@ -874,24 +1053,17 @@
     // ==========================================
     // 4. 自動繰り越し＆月別表示ロジック
     // ==========================================
-    /**
-     * 指定された時期タブ（'today' または '1'〜'12'）に該当するタスクかを判定
-     */
     function isTaskInPeriod(task, period) {
       const currentMonth = getCurrentMonthNumber();
 
       if (period === 'today') {
-        // 1. 「今日・今すぐ」に設定されたタスクは完了するまで毎日表示（自動繰り越し）
         if (task.timing === 'today') return true;
-
-        // 2. 月指定（1月〜12月）のタスクも、カレンダーがその月（または設定月の到来）になったら自動で「今日・今すぐ」に合流させる
         const targetMonth = Number(task.timing);
         if (!isNaN(targetMonth) && targetMonth === currentMonth) {
           return true;
         }
         return false;
       } else {
-        // 1月〜12月の個別月タブを開いている場合
         return String(task.timing) === String(period);
       }
     }
@@ -909,8 +1081,6 @@
     function renderPeriodTabs() {
       const container = document.getElementById('period-tabs');
       const currentMonth = getCurrentMonthNumber();
-
-      // 「今日・今すぐ」タブの未完了件数を計算
       const todayCount = tasks.filter(t => !t.completed && isTaskInPeriod(t, 'today')).length;
 
       let html = `
@@ -926,7 +1096,6 @@
         </button>
       `;
 
-      // 1月〜12月タブ
       for (let m = 1; m <= 12; m++) {
         const mStr = String(m);
         const count = tasks.filter(t => !t.completed && String(t.timing) === mStr).length;
@@ -955,8 +1124,6 @@
     function renderCategoryTabs() {
       const container = document.getElementById('category-tabs');
       const keys = ['all', 'waiting_reply', 'send_message', 'call', 'todo'];
-
-      // 現在選択中の時期タブにおける各カテゴリの未完了件数
       const periodTasks = tasks.filter(t => !t.completed && isTaskInPeriod(t, selectedPeriod));
 
       let html = '';
@@ -995,7 +1162,6 @@
       const activeBadgeEl = document.getElementById('active-count-badge');
       const viewRabbitEl = document.getElementById('view-rabbit-badge');
 
-      // 選択中カテゴリに応じたうさぎシーンをステータスバーに表示
       const activeCatObj = CATEGORIES[selectedCategory] || CATEGORIES.all;
       if (viewRabbitEl) {
         viewRabbitEl.className = `rabbit-sprite ${activeCatObj.rabbitScene} w-10 h-10`;
@@ -1013,7 +1179,6 @@
         }
       }
 
-      // フィルタリング
       const activeTasks = tasks.filter(t => {
         if (t.completed) return false;
         if (!isTaskInPeriod(t, selectedPeriod)) return false;
@@ -1030,7 +1195,6 @@
       activeBadgeEl.textContent = `${activeTasks.length}件`;
       document.getElementById('completed-count-badge').textContent = completedTasks.length;
 
-      // アクティブリスト描画（空のときは該当シーンのうさぎを大きく可愛く表示）
       const listContainer = document.getElementById('task-list-container');
       if (activeTasks.length === 0) {
         const emptyScene = selectedCategory === 'all' ? 'scene-meal' : activeCatObj.rabbitScene;
@@ -1047,7 +1211,6 @@
         listContainer.innerHTML = activeTasks.map(task => createTaskCardHTML(task)).join('');
       }
 
-      // 完了済みリスト描画
       const completedContainer = document.getElementById('completed-list-container');
       if (completedTasks.length === 0) {
         completedContainer.innerHTML = `<p class="text-xs text-stone-400 text-center py-4">完了済みの項目はまだありません</p>`;
@@ -1061,7 +1224,6 @@
       const currentMonth = getCurrentMonthNumber();
       const daysElapsed = getDaysElapsed(task.createdDate);
 
-      // 繰り越しバッジ判定（今日・今すぐ設定で、作成日から1日以上経過している場合）
       let carryoverBadge = '';
       if (task.timing === 'today' && daysElapsed >= 1) {
         carryoverBadge = `
@@ -1079,7 +1241,6 @@
         `;
       }
 
-      // 日付指定バッジ
       let dateBadge = '';
       if (task.dueDate) {
         const [, m, d] = task.dueDate.split('-');
@@ -1091,7 +1252,6 @@
         `;
       }
 
-      // 将来の月タブを見ているときに「今すぐリストに移す」ボタンを表示
       let pullForwardBtn = '';
       if (task.timing !== 'today' && Number(task.timing) !== currentMonth) {
         pullForwardBtn = `
@@ -1106,13 +1266,11 @@
 
       return `
         <div class="bg-white/95 rounded-2xl border border-rose-200/80 p-4 shadow-2xs hover:shadow-sm transition animate-fade-in flex items-start gap-3.5">
-          <!-- 大きくて押しやすいチェックボックス -->
           <button onclick="toggleTaskComplete('${task.id}')" aria-label="完了にする"
             class="mt-0.5 w-7 h-7 rounded-xl border-2 border-rose-300 hover:border-emerald-500 hover:bg-emerald-50 flex items-center justify-center shrink-0 transition cursor-pointer group">
             <i data-lucide="check" class="w-4 h-4 text-emerald-600 opacity-0 group-hover:opacity-60 transition"></i>
           </button>
 
-          <!-- メイン情報 -->
           <div class="flex-1 min-w-0">
             <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
               <span class="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-lg ${cat.badgeBg} ${cat.badgeText}">
@@ -1136,7 +1294,6 @@
             ${pullForwardBtn ? `<div class="mt-2.5">${pullForwardBtn}</div>` : ''}
           </div>
 
-          <!-- 編集・削除ボタン -->
           <div class="flex flex-col sm:flex-row items-center gap-1 shrink-0">
             <button onclick="openEditModal('${task.id}')" aria-label="編集"
               class="p-2 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition cursor-pointer" title="編集">
@@ -1261,7 +1418,6 @@
       document.getElementById('task-memo').value = '';
       document.getElementById('task-due-date').value = '';
 
-      // 現在開いているタブに合わせて初期値を賢くセット
       const timingSelect = document.getElementById('task-timing');
       timingSelect.value = selectedPeriod;
 
@@ -1302,10 +1458,6 @@
       modal.classList.remove('flex');
     }
 
-    function handleTimingChange() {
-      // 日付が選ばれたら、必要に応じて月を合わせる補助（任意入力なので強制はしない）
-    }
-
     function handleSaveTask(event) {
       event.preventDefault();
       const id = document.getElementById('task-id').value;
@@ -1319,7 +1471,6 @@
       const memo = document.getElementById('task-memo').value.trim();
 
       if (id) {
-        // 更新
         const idx = tasks.findIndex(t => t.id === id);
         if (idx !== -1) {
           tasks[idx] = {
@@ -1333,7 +1484,6 @@
           showToast('変更を保存しました');
         }
       } else {
-        // 新規作成
         const newTask = {
           id: 'task-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
           title,
@@ -1515,7 +1665,6 @@
       }, 2600);
     }
 
-    // アプリ起動
     window.addEventListener('DOMContentLoaded', initApp);
   </script>
 </body>
